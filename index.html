@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en" >
+<head>
+  <meta charset="UTF-8">
+  <title>AEDオセロ</title>
+  
+
+</head>
+<body>
+<!-- partial:index.partial.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AED Othello Game</title>
+<style>
+  body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background-color: #222;
+    font-family: sans-serif;
+    color: white;
+    margin: 0;
+    padding: 10px;
+    box-sizing: border-box;
+  }
+  #game-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 500px;
+    width: 100%;
+  }
+  #menu-screen {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px;
+    text-align: center;
+  }
+  #game-screen {
+    display: none; /* ゲーム画面は初期非表示 */
+  }
+  .menu-button {
+    padding: 10px 20px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    background-color: #006600;
+    color: white;
+    border: 2px solid #003300;
+    border-radius: 5px;
+  }
+  .difficulty-button {
+    padding: 8px 16px;
+    font-size: 1rem;
+    cursor: pointer;
+    background-color: #004400;
+    color: white;
+    border: 1px solid #002200;
+    border-radius: 3px;
+  }
+  #turn-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.5rem;
+    margin-bottom: 10px;
+    font-weight: bold;
+    text-align: center;
+  }
+  #score-display {
+    display: flex;
+    justify-content: space-around;
+    width: 100%;
+    margin-bottom: 20px;
+    font-size: 1.2rem;
+  }
+  .score-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .score-icon, .turn-icon {
+    width: 30px; /* PCでの固定サイズ */
+    height: 30px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 60px);
+    grid-template-rows: repeat(8, 60px);
+    gap: 4px;
+    background-color: #004400;
+    padding: 8px;
+    border: 2px solid #003300;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .cell {
+    width: 100%;
+    height: 100%;
+    background-color: #006600;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+  }
+  #game-message {
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: yellow;
+    margin-top: 20px;
+    text-align: center;
+  }
+  /* スマホ向けにサイズを調整 */
+  @media (max-width: 500px) {
+    #board {
+      grid-template-columns: repeat(8, 10vw);
+      grid-template-rows: repeat(8, 10vw);
+      gap: 1.5vw;
+      padding: 2vw;
+    }
+    .score-icon, .turn-icon {
+      width: 6vw; /* 画面幅に合わせてアイコンを調整 */
+      height: 6vw;
+    }
+    #turn-display {
+      font-size: 5vw;
+    }
+    #score-display {
+      font-size: 4vw;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="menu-screen">
+    <h1>AEDオセロゲーム</h1>
+    <button class="menu-button" onclick="startGame('player')">プレイヤー vs. プレイヤー</button>
+    <div id="computer-menu" style="display: none;">
+        <h2>難易度選択</h2>
+        <button class="difficulty-button" onclick="startGame('easy')">イージー</button>
+        <button class="difficulty-button" onclick="startGame('normal')">ノーマル</button>
+        <button class="difficulty-button" onclick="startGame('hard')">ハード</button>
+    </div>
+    <button class="menu-button" onclick="showComputerMenu()">プレイヤー vs. コンピュータ</button>
+  </div>
+
+  <div id="game-screen">
+    <div id="turn-display"></div>
+    <div id="score-display">
+      <div class="score-item">
+          <span id="red-score"></span>
+      </div>
+      <div class="score-item">
+          <span id="blue-score"></span>
+      </div>
+    </div>
+    <div id="board"></div>
+    <div id="game-message"></div>
+  </div>
+</div>
+
+<script>
+const boardSize = 8;
+const board = document.getElementById("board");
+const turnDisplay = document.getElementById("turn-display");
+const redScoreDisplay = document.getElementById("red-score");
+const blueScoreDisplay = document.getElementById("blue-score");
+const gameMessage = document.getElementById("game-message");
+const menuScreen = document.getElementById("menu-screen");
+const gameScreen = document.getElementById("game-screen");
+const computerMenu = document.getElementById("computer-menu");
+const cells = [];
+
+let currentTurn = 'red-aed';
+let consecutivePasses = 0;
+let isGameOver = false;
+let gameMode = '';
+let difficulty = '';
+
+function createBlueAEDCircle(size = 50) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.style.width = '100%';
+    svg.style.height = '100%';
+
+    const outer = document.createElementNS(svgNS, "circle");
+    outer.setAttribute("cx", 50); outer.setAttribute("cy", 50); outer.setAttribute("r", 45); outer.setAttribute("fill", "#3399ff"); svg.appendChild(outer);
+    const inner = document.createElementNS(svgNS, "circle");
+    inner.setAttribute("cx", 50); inner.setAttribute("cy", 50); inner.setAttribute("r", 35); inner.setAttribute("fill", "white"); svg.appendChild(inner);
+    const panel = document.createElementNS(svgNS, "rect");
+    panel.setAttribute("x", 35); panel.setAttribute("y", 35); panel.setAttribute("width", 30); panel.setAttribute("height", 20); panel.setAttribute("rx", 3); panel.setAttribute("fill", "darkblue"); svg.appendChild(panel);
+    const handle = document.createElementNS(svgNS, "rect");
+    handle.setAttribute("x", 40); handle.setAttribute("y", 15); handle.setAttribute("width", 20); handle.setAttribute("height", 5); handle.setAttribute("rx", 2); handle.setAttribute("fill", "red"); svg.appendChild(handle);
+    const text = document.createElementNS(svgNS, "text");
+    text.setAttribute("x", 50); text.setAttribute("y", 50); text.setAttribute("text-anchor", "middle"); text.setAttribute("dominant-baseline", "middle"); text.setAttribute("fill", "white"); text.setAttribute("font-size", "12"); text.setAttribute("font-weight", "bold"); text.textContent = "AED"; svg.appendChild(text);
+    return svg;
+}
+
+function createRedAEDSquare(size = 50) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.style.width = '100%';
+    svg.style.height = '100%';
+    const rect = document.createElementNS(svgNS, "rect");
+    rect.setAttribute("x", 10); rect.setAttribute("y", 10); rect.setAttribute("width", 80); rect.setAttribute("height", 80); rect.setAttribute("rx", 5); rect.setAttribute("fill", "red"); rect.setAttribute("stroke", "darkred"); rect.setAttribute("stroke-width", "2"); svg.appendChild(rect);
+    const handle = document.createElementNS(svgNS, "rect");
+    handle.setAttribute("x", 30); handle.setAttribute("y", 5); handle.setAttribute("width", 40); handle.setAttribute("height", 10); handle.setAttribute("rx", 2); handle.setAttribute("fill", "black"); svg.appendChild(handle);
+    const panel = document.createElementNS(svgNS, "rect");
+    panel.setAttribute("x", 30); panel.setAttribute("y", 35); panel.setAttribute("width", 40); panel.setAttribute("height", 20); panel.setAttribute("rx", 3); panel.setAttribute("fill", "darkblue"); svg.appendChild(panel);
+    const text = document.createElementNS(svgNS, "text");
+    text.setAttribute("x", 50); text.setAttribute("y", 50); text.setAttribute("text-anchor", "middle"); text.setAttribute("dominant-baseline", "middle"); text.setAttribute("fill", "white"); text.setAttribute("font-size", "14"); text.setAttribute("font-weight", "bold"); text.textContent = "AED"; svg.appendChild(text);
+    return svg;
+}
+
+// --- Game Logic ---
+function getPiece(x, y) {
+    if (x >= 0 && x < boardSize && y >= 0 && y < boardSize) {
+        return cells[y * boardSize + x].dataset.player;
+    }
+    return null;
+}
+
+function setPiece(x, y, player) {
+    const cell = cells[y * boardSize + x];
+    if (cell.children.length > 0) {
+        cell.removeChild(cell.children[0]);
+    }
+    cell.appendChild(player === 'red-aed' ? createRedAEDSquare() : createBlueAEDCircle());
+    cell.dataset.player = player;
+}
+
+function checkFlipDirections(x, y, player) {
+    if (getPiece(x, y)) return [];
+    const opponent = player === 'red-aed' ? 'blue-aed' : 'red-aed';
+    const flips = [];
+    const directions = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+    directions.forEach(([dx, dy]) => {
+        let path = [];
+        let nx = x + dx;
+        let ny = y + dy;
+        while (getPiece(nx, ny) === opponent) {
+            path.push([nx, ny]);
+            nx += dx;
+            ny += dy;
+        }
+        if (path.length > 0 && getPiece(nx, ny) === player) {
+            flips.push(...path);
+        }
+    });
+    return flips;
+}
+
+function flipPieces(flips, player) {
+    flips.forEach(([x, y]) => {
+        setPiece(x, y, player);
+    });
+}
+
+function hasValidMoves(player) {
+    for (let y = 0; y < boardSize; y++) {
+        for (let x = 0; x < boardSize; x++) {
+            if (checkFlipDirections(x, y, player).length > 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function getValidMoves(player) {
+    const moves = [];
+    for (let y = 0; y < boardSize; y++) {
+        for (let x = 0; x < boardSize; x++) {
+            const flips = checkFlipDirections(x, y, player);
+            if (flips.length > 0) {
+                moves.push({ x, y, flips });
+            }
+        }
+    }
+    return moves;
+}
+
+function placePiece(x, y) {
+    if (isGameOver) return;
+    const flips = checkFlipDirections(x, y, currentTurn);
+    if (flips.length > 0) {
+        setPiece(x, y, currentTurn);
+        flipPieces(flips, currentTurn);
+        consecutivePasses = 0;
+        currentTurn = currentTurn === 'red-aed' ? 'blue-aed' : 'red-aed';
+        checkGameStatus();
+    }
+}
+
+function checkGameStatus() {
+    updateScoreDisplay();
+    if (!hasValidMoves('red-aed') && !hasValidMoves('blue-aed')) {
+        checkGameOver();
+        return;
+    }
+
+    if (!hasValidMoves(currentTurn)) {
+        consecutivePasses++;
+        if (consecutivePasses === 2) {
+            checkGameOver();
+            return;
+        }
+        gameMessage.textContent = `${currentTurn === 'red-aed' ? '赤四角AED' : '青丸AED'}は置ける場所がありません。パスします。`;
+        currentTurn = currentTurn === 'red-aed' ? 'blue-aed' : 'red-aed';
+    } else {
+        gameMessage.textContent = '';
+        consecutivePasses = 0;
+    }
+
+    updateTurnDisplay();
+    if (gameMode === 'computer' && currentTurn === 'blue-aed' && !isGameOver) {
+        setTimeout(computerMove, 1000);
+    }
+}
+
+function checkGameOver() {
+    isGameOver = true;
+    updateScoreDisplay();
+    let redCount = 0;
+    let blueCount = 0;
+    cells.forEach(cell => {
+        if (cell.dataset.player === 'red-aed') redCount++;
+        else if (cell.dataset.player === 'blue-aed') blueCount++;
+    });
+
+    if (redCount > blueCount) {
+        gameMessage.textContent = `ゲーム終了！赤四角AEDの勝ちです！`;
+    } else if (blueCount > redCount) {
+        gameMessage.textContent = `ゲーム終了！青丸AEDの勝ちです！`;
+    } else {
+        gameMessage.textContent = `ゲーム終了！引き分けです！`;
+    }
+}
+
+function updateTurnDisplay() {
+    turnDisplay.innerHTML = '';
+    const turnIconContainer = document.createElement('div');
+    turnIconContainer.className = 'turn-icon';
+    if (currentTurn === 'red-aed') {
+        turnIconContainer.appendChild(createRedAEDSquare());
+    } else {
+        turnIconContainer.appendChild(createBlueAEDCircle());
+    }
+    turnDisplay.appendChild(turnIconContainer);
+    
+    const text = document.createElement('span');
+    text.textContent = 'の番です';
+    turnDisplay.appendChild(text);
+}
+
+function updateScoreDisplay() {
+    let redCount = 0;
+    let blueCount = 0;
+    cells.forEach(cell => {
+        if (cell.dataset.player === 'red-aed') {
+            redCount++;
+        } else if (cell.dataset.player === 'blue-aed') {
+            blueCount++;
+        }
+    });
+
+    redScoreDisplay.innerHTML = '';
+    const redIconContainer = document.createElement('div');
+    redIconContainer.className = 'score-icon';
+    redIconContainer.appendChild(createRedAEDSquare());
+    redScoreDisplay.appendChild(redIconContainer);
+    redScoreDisplay.innerHTML += `<span>: ${redCount} 個</span>`;
+
+    blueScoreDisplay.innerHTML = '';
+    const blueIconContainer = document.createElement('div');
+    blueIconContainer.className = 'score-icon';
+    blueIconContainer.appendChild(createBlueAEDCircle());
+    blueScoreDisplay.appendChild(blueIconContainer);
+    blueScoreDisplay.innerHTML += `<span>: ${blueCount} 個</span>`;
+}
+
+
+// --- Computer AI Logic ---
+function computerMove() {
+    const validMoves = getValidMoves('blue-aed');
+    if (validMoves.length === 0) {
+        checkGameStatus();
+        return;
+    }
+
+    let bestMove = null;
+
+    if (difficulty === 'easy') {
+        bestMove = validMoves[Math.floor(Math.random() * validMoves.length)];
+    } else if (difficulty === 'normal') {
+        let maxFlips = 0;
+        const bestMoves = [];
+        validMoves.forEach(move => {
+            if (move.flips.length > maxFlips) {
+                maxFlips = move.flips.length;
+                bestMoves.length = 0;
+                bestMoves.push(move);
+            } else if (move.flips.length === maxFlips) {
+                bestMoves.push(move);
+            }
+        });
+        bestMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    } else if (difficulty === 'hard') {
+        const corners = [[0, 0], [0, 7], [7, 0], [7, 7]];
+        const cornerMoves = validMoves.filter(move => {
+            return corners.some(corner => corner[0] === move.x && corner[1] === move.y);
+        });
+
+        if (cornerMoves.length > 0) {
+            bestMove = cornerMoves[0];
+        } else {
+            let maxFlips = 0;
+            const bestMoves = [];
+            validMoves.forEach(move => {
+                if (move.flips.length > maxFlips) {
+                    maxFlips = move.flips.length;
+                    bestMoves.length = 0;
+                    bestMoves.push(move);
+                } else if (move.flips.length === maxFlips) {
+                    bestMoves.push(move);
+                }
+            });
+            bestMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+        }
+    }
+
+    placePiece(bestMove.x, bestMove.y);
+}
+
+// --- Menu & Game Setup ---
+function showComputerMenu() {
+    computerMenu.style.display = 'flex';
+}
+
+function startGame(mode) {
+    gameMode = mode === 'player' ? 'player' : 'computer';
+    difficulty = (mode !== 'player') ? mode : '';
+    menuScreen.style.display = 'none';
+    gameScreen.style.display = 'block';
+    
+    cells.forEach(cell => {
+        cell.dataset.player = '';
+        cell.innerHTML = '';
+    });
+    setPiece(3, 3, 'blue-aed');
+    setPiece(4, 4, 'blue-aed');
+    setPiece(3, 4, 'red-aed');
+    setPiece(4, 3, 'red-aed');
+
+    isGameOver = false;
+    consecutivePasses = 0;
+    currentTurn = 'red-aed';
+    gameMessage.textContent = '';
+    updateTurnDisplay();
+    updateScoreDisplay();
+
+    if (gameMode === 'computer' && currentTurn === 'blue-aed') {
+        setTimeout(computerMove, 1000);
+    }
+}
+
+// --- Board Creation and Initialization ---
+for (let y = 0; y < boardSize; y++) {
+    for (let x = 0; x < boardSize; x++) {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.x = x;
+        cell.dataset.y = y;
+        cells.push(cell);
+        cell.addEventListener("click", () => {
+            if (!cell.dataset.player && (gameMode === 'player' || currentTurn === 'red-aed')) {
+                placePiece(x, y);
+            }
+        });
+        board.appendChild(cell);
+    }
+}
+</script>
+</body>
+</html>
+<!-- partial -->
+  
+</body>
+</html>
